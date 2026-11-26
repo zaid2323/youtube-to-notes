@@ -1,0 +1,391 @@
+{
+  "id": "YtNotesn8n2026D1",
+  "name": "YouTube-to-Notes : Pipeline Hybride n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "YouTube-to-Notes",
+        "formDescription": "Colle le lien d’une vidéo YouTube pour générer une fiche à relire.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "youtube_url",
+              "requiredField": true,
+              "placeholder": "https://www.youtube.com/watch?v=…"
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "youtube-to-notes",
+          "buttonLabel": "Générer la fiche",
+          "customCss": ":root {\n  --color-background: #fafafa;\n  --color-card-bg: #ffffff;\n  --color-card-border: #e8e8e8;\n  --color-card-shadow: rgba(0, 0, 0, 0.08);\n  --color-header: #171717;\n  --color-label: #262626;\n  --color-input-text: #171717;\n  --color-focus-border: #c00;\n  --color-submit-btn-bg: #c00;\n  --color-submit-btn-text: #fff;\n  --color-required: #c00;\n  --color-header-subtext: #555;\n  --border-radius-card: 16px;\n  --border-radius-input: 10px;\n}\n.card { border-top: 4px solid #c00; }\n#submit-btn:hover { background: #a50000; }\n#submit-btn:focus-visible { outline: 3px solid #790000; outline-offset: 3px; }\n",
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "583815c0-ae3b-445e-b48a-fbb6fa14ea4d",
+      "name": "On new n8n Form Event",
+      "webhookId": "32d5e069-fc39-4e10-bb64-d5641ab8dfd6"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.youtube_url ?? '').trim();\nconst match = /^https?:\\/\\/([^/?#]+)(\\/[^?#]*)?(?:\\?([^#]*))?(?:#.*)?$/i.exec(raw);\nconst host = match?.[1].toLowerCase();\nconst path = match?.[2] ?? '';\nlet videoId = '';\nif (host === 'youtu.be') {\n  videoId = path.slice(1);\n} else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'www.youtube-nocookie.com'].includes(host)) {\n  if (path === '/watch') {\n    try {\n      const values = (match[3] ?? '').split('&').map(pair => {\n        const equal = pair.indexOf('=');\n        return [decodeURIComponent(equal < 0 ? pair : pair.slice(0, equal)),\n          equal < 0 ? '' : pair.slice(equal + 1)];\n      }).filter(([key]) => key === 'v');\n      if (values.length === 1) videoId = decodeURIComponent(values[0][1]);\n    } catch {\n      videoId = '';\n    }\n  } else {\n    videoId = /^\\/(?:shorts|embed|live)\\/([A-Za-z0-9_-]{11})$/.exec(path)?.[1] ?? '';\n  }\n}\nif (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {\n  return [{ json: { transcript: '', error: 'URL YouTube invalide.' } }];\n}\nreturn [{ json: { videoId, transcript: '', error: '' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "8347e444-841e-4c08-bafb-f56a7591d7b8",
+      "name": "Code (Extract ID & Transcript)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "64edbd46-2856-4796-a236-e85ed5541107",
+              "leftValue": "={{ Boolean($json.videoId) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "a2d9dabb-a6cf-42c2-ac61-dbfadf0a6cfc",
+      "name": "IF (Valid YouTube ID)"
+    },
+    {
+      "parameters": {
+        "url": "=http://127.0.0.1:8765/transcript?video_id={{ $json.videoId }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -100
+      ],
+      "id": "bae81918-c9cb-472b-b8b9-7ae788555526",
+      "name": "Fetch Transcript (Python)",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "63b69e20-5808-46c2-9807-3e65d7b9c7dd",
+              "leftValue": "={{ typeof $json.transcript === \"string\" && $json.transcript.trim().length > 50 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ],
+      "id": "2f28172d-33f6-4d26-9aa5-cbf73472991b",
+      "name": "IF (Validate Transcript)"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ typeof $json.error === \"string\" && $json.error ? $json.error : $json.transcript === undefined ? \"Service de sous-titres inaccessible. Vérifie le lancement du service Python.\" : \"La transcription contient 50 caractères ou moins.\" }}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        220
+      ],
+      "id": "8690434c-0d48-4285-97f4-920c8046c9b2",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Raw Transcript:\n{{ $json.transcript }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "Rôle : Assistant académique expert en synthèse documentaire.\nStructure Markdown obligatoire : `# [Titre clair]`, `## 1. Executive Summary` (3-4 phrases), `## 2. Key Takeaways` (5-7 puces), `## 3. Technical Glossary`.\nContraintes strictes : Se baser uniquement sur la transcription fournie, ignorer les sponsors/appels à s'abonner, et renvoyer \"ERROR: Insufficient transcript.\" si le texte est vide ou incohérent.\nDistingue les propriétés générales du concept des propriétés propres à l’exemple de la vidéo. Si plusieurs méthodes sont citées, attribue chaque propriété à la bonne méthode. Quand la transcription ne permet pas de trancher, omets la propriété."
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1190,
+        -120
+      ],
+      "id": "b48a1eff-090d-4bd3-999d-df1f8c04ebc3",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1190,
+        60
+      ],
+      "id": "bd8e5c8f-7af3-4659-a4c5-0cd6a04dc959",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json.text;\nconst markdown = typeof response === 'string' ? response.trim()\n  .replace(/^```(?:markdown|md)?\\r?\\n([\\s\\S]*?)\\r?\\n```$/i, '$1').trim() : '';\nif (!markdown || markdown.startsWith('ERROR:')) {\n  throw new Error(markdown.startsWith('ERROR:') ? markdown : 'Gemini a produit une réponse vide.');\n}\nconst sections = /^# .+\\r?\\n[\\s\\S]*?^## 1\\. Executive Summary\\s*$[\\s\\S]*?^## 2\\. Key Takeaways\\s*$[\\s\\S]*?^## 3\\. Technical Glossary\\s*$/m;\nif (!sections.test(markdown)) {\n  throw new Error('La fiche générée ne respecte pas la structure Markdown demandée.');\n}\nreturn [{ json: { markdown: markdown + '\\n' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1530,
+        -120
+      ],
+      "id": "e5f8497a-998a-4a14-b30a-d94a8b8b3dc8",
+      "name": "Validate Markdown"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "study_notes.md"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1770,
+        -120
+      ],
+      "id": "81fcd949-0d99-40d3-9420-0fd4085ce383",
+      "name": "Convert to File (.md)"
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify([{ fieldType: 'html', html: '<pre>' + $('Validate Markdown').first().json.markdown.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>' }]) }}",
+        "options": {
+          "formTitle": "Aperçu de la fiche",
+          "formDescription": "Relis le contenu avant de télécharger ton fichier Markdown.",
+          "buttonLabel": "Télécharger study_notes.md",
+          "customCss": ":root {\n  --color-background: #fafafa;\n  --color-card-bg: #ffffff;\n  --color-card-border: #e8e8e8;\n  --color-card-shadow: rgba(0, 0, 0, 0.08);\n  --color-header: #171717;\n  --color-label: #262626;\n  --color-input-text: #171717;\n  --color-focus-border: #c00;\n  --color-submit-btn-bg: #c00;\n  --color-submit-btn-text: #fff;\n  --color-required: #c00;\n  --color-header-subtext: #555;\n  --border-radius-card: 16px;\n  --border-radius-input: 10px;\n}\n.card { border-top: 4px solid #c00; }\n#submit-btn:hover { background: #a50000; }\n#submit-btn:focus-visible { outline: 3px solid #790000; outline-offset: 3px; }\n\n:root { --container-width: 760px; }\npre { padding: 16px; background: #f6f6f6; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; text-align: left; }\n"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        2010,
+        -120
+      ],
+      "id": "d7b1634a-ecb6-4a7b-9ca1-0f87bcaf09ed",
+      "name": "Aperçu de la fiche",
+      "webhookId": "bf7b9a27-ee84-4a89-ac70-c91f3c970e68"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "inputDataFieldName": "data",
+        "completionTitle": "Téléchargement lancé",
+        "completionMessage": "Ton fichier study_notes.md est prêt.",
+        "options": {
+          "customCss": ":root {\n  --color-background: #fafafa;\n  --color-card-bg: #ffffff;\n  --color-card-border: #e8e8e8;\n  --color-card-shadow: rgba(0, 0, 0, 0.08);\n  --color-header: #171717;\n  --color-label: #262626;\n  --color-input-text: #171717;\n  --color-focus-border: #c00;\n  --color-submit-btn-bg: #c00;\n  --color-submit-btn-text: #fff;\n  --color-required: #c00;\n  --color-header-subtext: #555;\n  --border-radius-card: 16px;\n  --border-radius-input: 10px;\n}\n.card { border-top: 4px solid #c00; }\n#submit-btn:hover { background: #a50000; }\n#submit-btn:focus-visible { outline: 3px solid #790000; outline-offset: 3px; }\n"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        2250,
+        -120
+      ],
+      "id": "30d6913d-b5b6-4b56-b7d2-0162991af4ac",
+      "name": "Download study_notes.md",
+      "webhookId": "5ee2c94c-cd53-42bb-b9b8-e82c72823005"
+    }
+  ],
+  "connections": {
+    "On new n8n Form Event": {
+      "main": [
+        [
+          {
+            "node": "Code (Extract ID & Transcript)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code (Extract ID & Transcript)": {
+      "main": [
+        [
+          {
+            "node": "IF (Valid YouTube ID)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF (Valid YouTube ID)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Transcript (Python)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Transcript (Python)": {
+      "main": [
+        [
+          {
+            "node": "IF (Validate Transcript)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF (Validate Transcript)": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Validate Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Markdown": {
+      "main": [
+        [
+          {
+            "node": "Convert to File (.md)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File (.md)": {
+      "main": [
+        [
+          {
+            "node": "Aperçu de la fiche",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aperçu de la fiche": {
+      "main": [
+        [
+          {
+            "node": "Download study_notes.md",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
