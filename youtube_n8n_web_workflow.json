@@ -1,0 +1,283 @@
+{
+  "id": "YtNotesWeb2026D1",
+  "name": "YouTube-to-Notes · Application web",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "youtube-to-notes-app",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d8a6e2dd-f93f-59fa-a6fd-d1b32536380c",
+      "name": "On new n8n Form Event",
+      "webhookId": "0bfc04c0-a0b3-515a-b1bc-4c581fe190d6"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.body?.youtube_url ?? '').trim();\nconst match = /^https?:\\/\\/([^/?#]+)(\\/[^?#]*)?(?:\\?([^#]*))?(?:#.*)?$/i.exec(raw);\nconst host = match?.[1].toLowerCase();\nconst path = match?.[2] ?? '';\nlet videoId = '';\nif (host === 'youtu.be') {\n  videoId = path.slice(1);\n} else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'www.youtube-nocookie.com'].includes(host)) {\n  if (path === '/watch') {\n    try {\n      const values = (match[3] ?? '').split('&').map(pair => {\n        const equal = pair.indexOf('=');\n        return [decodeURIComponent(equal < 0 ? pair : pair.slice(0, equal)),\n          equal < 0 ? '' : pair.slice(equal + 1)];\n      }).filter(([key]) => key === 'v');\n      if (values.length === 1) videoId = decodeURIComponent(values[0][1]);\n    } catch {\n      videoId = '';\n    }\n  } else {\n    videoId = /^\\/(?:shorts|embed|live)\\/([A-Za-z0-9_-]{11})$/.exec(path)?.[1] ?? '';\n  }\n}\nif (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {\n  return [{ json: { transcript: '', error: 'URL YouTube invalide.' } }];\n}\nreturn [{ json: { videoId, transcript: '', error: '' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "464ad874-dbf2-56d2-bc25-6a9de2271bb6",
+      "name": "Code (Extract ID & Transcript)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "64edbd46-2856-4796-a236-e85ed5541107",
+              "leftValue": "={{ Boolean($json.videoId) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "48b8c197-8832-5768-bc06-0366ffa98ed0",
+      "name": "IF (Valid YouTube ID)"
+    },
+    {
+      "parameters": {
+        "url": "=http://127.0.0.1:8765/transcript?video_id={{ $json.videoId }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -100
+      ],
+      "id": "be00e247-0f9d-54c7-9022-a8dc6669a230",
+      "name": "Fetch Transcript (Python)",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "63b69e20-5808-46c2-9807-3e65d7b9c7dd",
+              "leftValue": "={{ typeof $json.transcript === \"string\" && $json.transcript.trim().length > 50 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ],
+      "id": "09e879a6-5339-52f4-80d5-b96d855aabd0",
+      "name": "IF (Validate Transcript)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { error } = $input.first().json;\nreturn [{ json: { error: typeof error === 'string' && error ? error : 'Sous-titres absents, inaccessibles ou trop courts.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        220
+      ],
+      "id": "6d2a6b94-0553-549e-80fc-19da01d37cab",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Raw Transcript:\n{{ $json.transcript }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "Rôle : Assistant académique expert en synthèse documentaire.\nStructure Markdown obligatoire : `# [Titre clair]`, `## 1. Executive Summary` (3-4 phrases), `## 2. Key Takeaways` (5-7 puces), `## 3. Technical Glossary`.\nContraintes strictes : Se baser uniquement sur la transcription fournie, ignorer les sponsors/appels à s'abonner, et renvoyer \"ERROR: Insufficient transcript.\" si le texte est vide ou incohérent.\nDistingue les propriétés générales du concept des propriétés propres à l’exemple de la vidéo. Si plusieurs méthodes sont citées, attribue chaque propriété à la bonne méthode. Quand la transcription ne permet pas de trancher, omets la propriété."
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1190,
+        -120
+      ],
+      "id": "fcd26715-c942-56eb-897e-750dae1ecc51",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1190,
+        60
+      ],
+      "id": "3f12ac98-fb9e-5c72-8885-36a6129fc281",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json.text;\nconst markdown = typeof response === 'string' ? response.trim()\n  .replace(/^```(?:markdown|md)?\\r?\\n([\\s\\S]*?)\\r?\\n```$/i, '$1').trim() : '';\nif (!markdown || markdown.startsWith('ERROR:')) {\n  throw new Error(markdown.startsWith('ERROR:') ? markdown : 'Gemini a produit une réponse vide.');\n}\nconst sections = /^# .+\\r?\\n[\\s\\S]*?^## 1\\. Executive Summary\\s*$[\\s\\S]*?^## 2\\. Key Takeaways\\s*$[\\s\\S]*?^## 3\\. Technical Glossary\\s*$/m;\nif (!sections.test(markdown)) {\n  throw new Error('La fiche générée ne respecte pas la structure Markdown demandée.');\n}\nreturn [{ json: { markdown: markdown + '\\n' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1530,
+        -120
+      ],
+      "id": "de419864-fdac-5924-b385-1f6a0bf74e29",
+      "name": "Validate Markdown"
+    }
+  ],
+  "connections": {
+    "On new n8n Form Event": {
+      "main": [
+        [
+          {
+            "node": "Code (Extract ID & Transcript)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code (Extract ID & Transcript)": {
+      "main": [
+        [
+          {
+            "node": "IF (Valid YouTube ID)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF (Valid YouTube ID)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Transcript (Python)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Transcript (Python)": {
+      "main": [
+        [
+          {
+            "node": "IF (Validate Transcript)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF (Validate Transcript)": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Validate Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

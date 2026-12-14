@@ -2,6 +2,16 @@
 
 Le formulaire n8n prend une URL YouTube, affiche la fiche pour relecture et permet de télécharger un fichier `study_notes.md` à relire. L'utilisateur vérifie les termes, chiffres et formules à partir de la vidéo, puis archive ou écarte la fiche.
 
+## Interface interactive
+
+L’application affiche la vidéo et les notes côte à côte. Elle permet de passer de l’aperçu au Markdown, de copier le texte et de télécharger `study_notes.md`.
+
+1. Lance n8n et le service de sous-titres avec `start.ps1`.
+2. Dans n8n, importe `youtube_n8n_web_workflow.json` et sélectionne ton identifiant Gemini dans **Google Gemini Chat Model**. Publie **YouTube-to-Notes · Application web**.
+3. Depuis le dossier du projet, lance `\.runtime\venv\Scripts\python.exe web/server.py` dans un autre terminal. Ouvre [l’interface locale](http://localhost:8766/).
+
+Si n8n utilise un autre port, ajoute `--n8n-port 5679` à la commande Python, en adaptant le numéro. Pour régénérer l’export web après une évolution du workflow principal, exécute `python web/build_workflow.py`.
+
 ## Installation sur D:
 
 Prévois Python 3.12 sur Windows x64. Depuis PowerShell, dans `D:\Automatisation` :

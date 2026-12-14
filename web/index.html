@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf7f7">
+  <title>YouTube-to-Notes</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="workspace">
+    <header class="brand">
+      <span class="play" aria-hidden="true">▶</span>
+      <div><h1><span>YouTube</span>-to-Notes</h1>
+      <p>Transforme une vidéo en fiche de révision.</p></div>
+    </header>
+    <form id="note-form">
+      <label for="url">Lien YouTube</label>
+      <div class="entry"><input id="url" name="url" type="url" required autocomplete="url" placeholder="https://www.youtube.com/watch?v=…">
+      <button class="primary" id="generate">Générer les notes</button></div>
+    </form>
+    <p class="status" id="status" role="status"></p>
+    <div class="columns">
+      <section class="panel" aria-labelledby="video-title">
+        <header class="panel-heading"><h2 id="video-title">Vidéo YouTube</h2></header>
+        <div class="player" id="player"><span aria-hidden="true">▶</span><p>Colle un lien pour afficher la vidéo.</p></div>
+      </section>
+      <section class="panel notes" aria-labelledby="notes-title">
+        <header class="panel-heading"><h2 id="notes-title">Notes générées</h2>
+          <div class="actions"><button id="copy" disabled>Copier</button><button id="download" disabled>Télécharger</button></div>
+        </header>
+        <div class="tabs" role="tablist" aria-label="Format des notes">
+          <button id="preview-tab" role="tab" aria-selected="true" aria-controls="preview">Aperçu</button>
+          <button id="raw-tab" role="tab" aria-selected="false" aria-controls="raw" tabindex="-1">Markdown</button>
+        </div>
+        <article id="preview" class="sheet" role="tabpanel" aria-labelledby="preview-tab" tabindex="0"><p class="empty">L’aperçu de la fiche s’affichera ici.</p></article>
+        <pre id="raw" class="sheet" role="tabpanel" aria-labelledby="raw-tab" tabindex="0" hidden></pre>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
